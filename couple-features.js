@@ -6,7 +6,14 @@ const STORE='futari-couple-features-v22';
 const defaults=()=>({goals:[],notes:{},photos:{},quick:[],categories:[],shared:{}});
 let extra=defaults();
 try{const raw=JSON.parse(localStorage.getItem(STORE));if(raw&&typeof raw==='object')extra={...extra,...raw}}catch(e){}
-const persist=()=>{try{localStorage.setItem(STORE,JSON.stringify(extra))}catch(e){toast('保存領域が不足しています')}};
+const persist=()=>{try{localStorage.setItem(STORE,JSON.stringify(extra));window.dispatchEvent(new Event('futari-extra-changed'))}catch(e){toast('保存領域が不足しています')}};
+window.futariExtraBridge={
+ exportShared(){return {goals:extra.goals.map(g=>({id:g.id,name:g.name,target:g.target,saved:g.saved,contributions:g.contributions||[]})),shared:extra.shared,settlements:extra.settlements||[]}},
+ importShared(payload){if(!payload||!Array.isArray(payload.goals)||typeof payload.shared!=='object'||!Array.isArray(payload.settlements))return;
+  extra.goals=payload.goals.slice(0,100);extra.shared=payload.shared||{};extra.settlements=payload.settlements.slice(-1000);
+  localStorage.setItem(STORE,JSON.stringify(extra));render();},
+ snapshot(){return extra}
+};
 const yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
 const esc=v=>escapeHtml(String(v??''));
 const current=()=>state.self;
