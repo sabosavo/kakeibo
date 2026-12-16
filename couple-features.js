@@ -189,9 +189,10 @@ renderCalendar=function(){
  const date=dateKey(new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),Number(b.dataset.day)));
  const entries=state[owner].filter(x=>x.date===date);
  if(entries.length)b.classList.add('has-record');
- if(extra.notes[date])b.classList.add('has-memory');
+ if(owner==='self'&&extra.notes[date])b.classList.add('has-memory');
  }
- renderMemory();
+ if(owner==='self')renderMemory();
+ else {$('memoryNote').value='';$('memoryPhotoPreview').replaceChildren();$('memoryPhotoRemove').classList.add('hidden');}
 };
 const coreRender=render;
 render=function(){coreRender();renderCouple();renderGoals();renderQuick()};
