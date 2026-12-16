@@ -274,6 +274,27 @@ function unsettled(){
  return {balance:balance-settled,amount,count};
 }
 function renderSettlement(){
+ const detailHost=$('splitExpenseDetails');
+ if(detailHost){
+  const sharedRows=state.self.filter(e=>extra.shared[e.id]&&e.type==='expense').sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  detailHost.replaceChildren();
+  if(!sharedRows.length){
+   const empty=document.createElement('p');empty.className='feature-muted';empty.textContent='共通支出を登録すると、ここに使い道と金額が表示されます。';detailHost.append(empty);
+  }
+  for(const e of sharedRows){
+   const m=extra.shared[e.id],ownShare=Math.round(e.amount*(Number(m.ratio)||0)/100);
+   const difference=m.payer==='self'?e.amount-ownShare:-ownShare;
+   const row=document.createElement('div');row.className='split-detail-item';
+   const left=document.createElement('div');left.className='split-detail-main';
+   const name=document.createElement('strong');name.textContent=e.category||'その他';
+   const description=document.createElement('small');description.textContent=e.date+' ・ '+(e.memo||'内容のメモなし')+' ・ '+(m.payer==='self'?'自分が支払い':'相手が支払い');
+   left.append(name,description);
+   const right=document.createElement('div');right.className='split-detail-money';
+   const amount=document.createElement('strong');amount.textContent=yen(e.amount);
+   const share=document.createElement('small');share.textContent=difference>0?'相手の負担 '+yen(difference):difference<0?'自分の負担 '+yen(-difference):'立て替えなし';
+   right.append(amount,share);row.append(left,right);detailHost.append(row);
+  }
+ }
  const x=unsettled();
  $('settleHistory').innerHTML=extra.settlements.length?'<p class="feature-muted">精算履歴</p>'+extra.settlements.slice(-8).reverse().map((s,i)=>`<div class="feature-row"><div class="feature-row-head"><span class="feature-muted">${esc(s.date)} ・ ${s.signedAmount>0?'相手→自分':'自分→相手'} ${yen(Math.abs(s.signedAmount))}</span><button class="smallbtn" data-settle-undo="${esc(s.id)}">取り消し</button></div></div>`).join(''):'<p class="feature-muted">精算履歴はまだありません。</p>';
  $('settleHistory').querySelectorAll('[data-settle-undo]').forEach(b=>b.onclick=()=>{if(!confirm('この精算記録を取り消しますか？'))return;extra.settlements=extra.settlements.filter(s=>s.id!==b.dataset.settleUndo);persist();renderCouple()});
@@ -308,16 +329,15 @@ renderGoals=function(){
  const self=contributions.filter(c=>c.person==='self').reduce((n,c)=>n+c.amount,0);
  const partner=contributions.filter(c=>c.person==='partner').reduce((n,c)=>n+c.amount,0);
  const legacy=Math.max(0,goal.saved-self-partner);
- const p=document.createElement('p');p.className='feature-muted';p.textContent='自分 '+yen(self)+' ／ 相手 '+yen(partner)+(legacy?' ／ 以前の貯金 '+yen(legacy):'');
+ const p=document.createElement('p');p.className='feature-muted';p.textContent='自分が貯金した金額：'+yen(self)+(legacy?'（以前の記録 '+yen(legacy)+' は内訳未設定）':'');
  card.querySelector('.goal-track').insertAdjacentElement('afterend',p);
- const sel=document.createElement('select');sel.className='goal-contributor';sel.setAttribute('aria-label','貯金した人');sel.innerHTML='<option value="self">自分が貯金</option><option value="partner">相手が貯金</option>';
- const inp=card.querySelector('[data-goal-input]');inp.insertAdjacentElement('beforebegin',sel);
+ // Contributions entered here always belong to the current user; no selector needed.
  });
  // Existing button listeners run before this capture listener; capture the value before it is cleared.
  $('goalList').querySelectorAll('[data-goal-save]').forEach(b=>b.addEventListener('click',()=>{
  const i=Number(b.dataset.goalSave),card=b.closest('.goal-card'),input=card?.querySelector('[data-goal-input]');
- const amount=Number(input?.value),person=card?.querySelector('.goal-contributor')?.value;
- if(!safeInt(amount)||!['self','partner'].includes(person))return;
+ const amount=Number(input?.value),person='self';
+ if(!safeInt(amount))return;
  const goal=extra.goals[i];if(!goal)return;
  goal.contributions??=[];goal.contributions.push({person,amount,date:dateKey(new Date())});persist();
  },true));
